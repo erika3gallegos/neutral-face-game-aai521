@@ -12,6 +12,8 @@ import time
 
 import cv2
 
+cv2.setNumThreads(1)
+
 from app.scoring import Prediction
 
 

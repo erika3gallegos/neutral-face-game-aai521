@@ -23,7 +23,7 @@ def _model() -> HOGBaseline:
 
 
 def _score(frame_bgr: np.ndarray):
-    face = preprocess_face(frame_bgr)            # no center fallback on live frames
+    face = preprocess_face(frame_bgr, max_detection_width=320)  # live only
     if face.crop is None:
         return face, None
     return face, float(_model().score(face.crop[None])[0])

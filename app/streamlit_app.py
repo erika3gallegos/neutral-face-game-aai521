@@ -443,7 +443,7 @@ with left:
     webcam_context = webrtc_streamer(
         key=f"neutral-face-camera-{spec.key}",
         video_frame_callback=st.session_state.processor.on_frame,
-        media_stream_constraints={"video": {"width": {"ideal": 640}, "height": {"ideal": 480}, "frameRate": {"ideal": 15, "max": 20}}, "audio": False},
+        media_stream_constraints={"video": {"width": {"ideal": 640}, "height": {"ideal": 480}, "frameRate": {"ideal": 10, "max": 10}}, "audio": False},
         rtc_configuration=rtc_config(),
         async_processing=True,
         translations={"start": "START CAMERA", "stop": "STOP CAMERA"},
@@ -465,7 +465,7 @@ with left:
 with right:
     st.markdown("### Live Round")
 
-    @st.fragment(run_every=0.20)
+    @st.fragment(run_every=0.25 if webcam_context.state.playing or game.status == "running" else None)
     def live_round() -> None:
         g: GameEngine = st.session_state.engine
         now = time.monotonic()

@@ -52,13 +52,26 @@ class FaceResult:
 
 
 def detect_faces(gray: np.ndarray, cascade: str = "haarcascade_frontalface_default.xml",
-                 min_frac: float = 0.15) -> list[BBox]:
-    h, w = gray.shape[:2]
+                 min_frac: float = 0.15,
+                 max_detection_width: int | None = None) -> list[BBox]:
+    # Optional live-camera optimization: search a smaller image, then
+    # return boxes in the original image coordinates for full-quality crops.
+    original_h, original_w = gray.shape[:2]
+    search = gray
+    if max_detection_width is not None and original_w > max_detection_width:
+        search = cv2.resize(gray, (max_detection_width,
+                            max(1, round(original_h * max_detection_width / original_w))),
+                            interpolation=cv2.INTER_AREA)
+    h, w = search.shape[:2]
     m = max(24, int(min(h, w) * min_frac))
-    eq = cv2.equalizeHist(gray)
+    eq = cv2.equalizeHist(search)
     faces = _cascade(cascade).detectMultiScale(
         eq, scaleFactor=1.1, minNeighbors=5, minSize=(m, m))
-    return [tuple(int(v) for v in f) for f in faces]
+    if (h, w) == (original_h, original_w):
+        return [tuple(int(v) for v in f) for f in faces]
+    sx, sy = original_w / w, original_h / h
+    return [(round(x * sx), round(y * sy), round(bw * sx), round(bh * sy))
+            for x, y, bw, bh in faces]
 
 
 def square_box(box: BBox, img_shape, margin: float = FACE_MARGIN) -> BBox:
@@ -82,24 +95,28 @@ def normalize(gray_crop: np.ndarray, size: int = IMG_SIZE) -> np.ndarray:
 
 
 def preprocess_face(img: np.ndarray, assume_cropped: bool = False,
-                    center_fallback: bool = False) -> FaceResult:
+                    center_fallback: bool = False,
+                    max_detection_width: int | None = None) -> FaceResult:
     """Return a normalized face crop from a BGR or grayscale image.
 
     assume_cropped:  skip detection (FER-2013).
     center_fallback: if no face is found, use the central square instead of
                      returning None. Used only for GENKI training images, which
                      were already selected by a face detector; never for webcam.
+    max_detection_width: optional smaller face search for live inference only;
+                         crop and normalization still use the original image.
     """
     gray = to_gray(img)
     H, W = gray.shape[:2]
     if assume_cropped:
         return FaceResult(normalize(gray), (0, 0, W, H), 1, "precropped")
 
-    faces = detect_faces(gray)
+    faces = detect_faces(gray, max_detection_width=max_detection_width)
     method = "haar_default"
     n = len(faces)
     if not faces:
-        faces = detect_faces(gray, "haarcascade_frontalface_alt2.xml")
+        faces = detect_faces(gray, "haarcascade_frontalface_alt2.xml",
+                             max_detection_width=max_detection_width)
         method = "haar_alt2"
     if faces:
         box = max(faces, key=lambda b: b[2] * b[3])
