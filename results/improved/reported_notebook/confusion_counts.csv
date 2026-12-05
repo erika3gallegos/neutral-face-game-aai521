@@ -1,0 +1,5 @@
+task,model,tn,fp,fn,tp
+genki_smile,baseline,244,32,44,280
+genki_smile,cnn,234,42,24,300
+fer_expression,baseline,490,135,1197,1735
+fer_expression,cnn,505,120,923,2009

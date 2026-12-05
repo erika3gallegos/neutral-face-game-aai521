@@ -1,16 +1,7 @@
 """Webcam-frame wrapper around the frozen HOG baseline.
 
-Two entry points, because the repo currently has two contracts:
-
-  predict(frame)                         README "Detector output contract"
-  predict_expression(frame, timestamp)   app/person2_adapter.py contract (what the
-                                         Streamlit game actually consumes)
-
-To try the baseline in the game, paste into app/person2_adapter.py:
-
-    import sys; sys.path.insert(0, "..")          # repo root on the path
-    from src.models.baseline_detector import predict_expression
-    READY = True
+predict(frame) returns the research summary; predict_expression(frame,
+timestamp) returns the shared game inference contract used by app.detectors.
 """
 from __future__ import annotations
 

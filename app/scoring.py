@@ -1,7 +1,7 @@
 """Independent, testable game state and event-based scoring.
 
-No GUI or webcam dependencies. Person 2 can change the detector without
-changing the rules in this module.
+No GUI or webcam dependencies. Model inference can change independently
+of the rules in this module.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ def iso_timestamp() -> str:
 
 @dataclass(frozen=True)
 class Prediction:
-    """Common output of all pretrained, simulated, and teammate models.
+    """Common output of the team-trained model.
 
     smile_score is a model-dependent 0..1 signal and is NOT necessarily a
     calibrated probability of smiling or an emotional state.
@@ -30,7 +30,7 @@ class Prediction:
     smile_score: float
     timestamp: float
     bbox: Optional[tuple[int, int, int, int]] = None
-    source: str = "demo"
+    source: str = "unknown"
 
     def __post_init__(self):
         if not 0 <= self.smile_score <= 1:
@@ -146,7 +146,8 @@ class GameEngine:
                                  self.round_number, round(self.active_elapsed, 2),
                                  kind, round(smile_score, 3), delta, detail))
 
-    def start(self, player: str, now: float, duration: Optional[int] = None) -> None:
+    def start(self, player: str, now: float, duration: Optional[int] = None,
+              model: str = "unknown") -> None:
         player = player.strip()
         if not player:
             raise ValueError("Please enter a player name")
@@ -166,7 +167,7 @@ class GameEngine:
         self._last_tick = now
         self._missing_since = None
         self.scorer.reset()
-        self._log("round_started", detail=f"duration={self.duration}s")
+        self._log("round_started", detail=f"duration={self.duration}s; model={model}; threshold={self.scorer.threshold:.8f}")
 
     def set_manual_pause(self, pause: bool) -> None:
         if self.status != "running" or self.manual_paused == pause:

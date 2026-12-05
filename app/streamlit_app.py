@@ -1,11 +1,8 @@
-"""Neutral Face Game | Free-hostable Streamlit + browser WebRTC prototype.
-
-Person 3 owns gameplay, rules, and system testing. Person 2 owns only the
-replaceable expression detector implemented in person2_adapter.py.
-"""
+"""Neutral Face Game | Streamlit + browser WebRTC, using team-trained models."""
 from __future__ import annotations
 
 import os
+import sys
 import time
 import base64
 from pathlib import Path
@@ -14,11 +11,16 @@ from PIL import Image
 import streamlit as st
 from streamlit_webrtc import webrtc_streamer
 
-from detectors import build_detector
-from challenge_media import current_media
-from report_tools import events_csv, leaderboard_csv, scoreboard_rows
-from scoring import GameEngine
-from webcam_bridge import LatestPrediction, WebcamProcessor, simulated_prediction
+# Keep imports and model paths consistent for local and Community Cloud runs.
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from app.detectors import build_detector, detector_spec
+from app.challenge_media import current_media
+from app.report_tools import events_csv, leaderboard_csv, scoreboard_rows
+from app.scoring import GameEngine, Prediction
+from app.webcam_bridge import LatestPrediction, WebcamProcessor
 
 
 st.set_page_config(
@@ -178,11 +180,7 @@ st.markdown("""
     .usd-game-eyebrow {font-size: 0.64rem;}
     .usd-game-chip {font-size: 0.85rem;}
 }
-.demo-face {text-align: center; background: linear-gradient(145deg, #EAF5FC, #F7FBFF);
-            border: 1px solid #C9E1F3; border-radius: 18px; padding: 2.35rem 0;}
-.demo-face .emoji {font-size: 7.3rem; line-height: 1.2;}
-.demo-face .tag {color: #315D80; letter-spacing: 0.11em;
-                font-size: 0.8rem; font-weight: 700; margin-top: 0.35rem;}
+
 .prompt-card {padding: 1.15rem 1.3rem; background: #EAF5FC;
               border: 1px solid #BBDDF3; border-radius: 14px; margin: 0.6rem 0 1rem;}
 /* Compact challenge heading makes room for the whole image and scoreboard. */
@@ -265,36 +263,19 @@ footer {visibility: hidden;}
 """, unsafe_allow_html=True)
 
 
-def initialize() -> None:
+def initialize(spec) -> None:
     if "engine" not in st.session_state:
         st.session_state.engine = GameEngine(duration=30)
     if "latest_predictions" not in st.session_state:
         st.session_state.latest_predictions = LatestPrediction()
-    if "detector_mode" not in st.session_state:
-        st.session_state.detector_mode = "MediaPipe pretrained (webcam)"
-    if "locked_detector_mode" not in st.session_state:
-        st.session_state.locked_detector_mode = st.session_state.detector_mode
     if "player" not in st.session_state:
         st.session_state.player = "Player 1"
     if "round_duration" not in st.session_state:
         st.session_state.round_duration = 30
-    if "smile_threshold" not in st.session_state:
-        st.session_state.smile_threshold = 0.45
-    if "sim_face" not in st.session_state:
-        st.session_state.sim_face = True
-    if "sim_smile" not in st.session_state:
-        st.session_state.sim_smile = False
-
-
-def mode_changed() -> None:
-    game = st.session_state.engine
-    if game.status == "running":
-        st.session_state.detector_mode = st.session_state.locked_detector_mode
-        st.session_state.mode_notice = "Finish the round before switching detectors."
-    else:
-        st.session_state.locked_detector_mode = st.session_state.detector_mode
+    if st.session_state.get("configured_model") != spec.key:
+        st.session_state.smile_threshold = spec.threshold
+        st.session_state.configured_model = spec.key
         st.session_state.latest_predictions.clear()
-        st.session_state.pop("processor_mode", None)
 
 
 def rtc_config() -> dict | None:
@@ -335,13 +316,14 @@ def fitted_media_width(media_file: str, max_height: int = 250,
         return 300
 
 
-initialize()
-# To use Person 2's model later, update this single setting after completing
-# person2_adapter.py (including READY = True). The dropdown stays hidden.
-ACTIVE_DETECTOR = "MediaPipe pretrained (webcam)"
-st.session_state.detector_mode = ACTIVE_DETECTOR
+try:
+    spec = detector_spec()
+except Exception as exc:
+    st.error(f"Unable to configure the team model: {exc}")
+    st.stop()
+
+initialize(spec)
 game: GameEngine = st.session_state.engine
-# The detector produces a model-specific score. Calibrate a demo threshold here.
 game.scorer.threshold = float(st.session_state.smile_threshold)
 
 st.html("""
@@ -365,7 +347,9 @@ st.html("""
 """)
 
 st.markdown("### Set Up Round")
-st.caption("Get ready to test your neutral face!")
+st.caption(f"Active detector: {spec.label} · Frozen validation threshold: {spec.threshold:.4f}")
+if spec.key == "baseline":
+    st.info("Using the team-trained baseline. The CNN is not active in this version.")
 config1, config2 = st.columns([1.2, 0.8])
 with config1:
     st.text_input("Player Name", key="player", max_chars=40)
@@ -375,68 +359,38 @@ with config2:
 
 st.slider(
     "Smile Sensitivity Threshold (lower = more sensitive)",
-    min_value=0.20, max_value=0.85, step=0.05,
+    min_value=0.0, max_value=1.0, step=0.0001, format="%.4f",
     key="smile_threshold", disabled=game.status == "running",
 )
 game.scorer.threshold = float(st.session_state.smile_threshold)
 
-if st.session_state.pop("mode_notice", None):
-    st.info("Finish the current round before switching detectors.")
-
-is_simulation = st.session_state.detector_mode == "Simulation (no webcam)"
 left, right = st.columns([1.1, 0.92], gap="large")
 
 with left:
     st.markdown("### Camera")
-    if is_simulation:
-        face = "😐" if st.session_state.sim_face and not st.session_state.sim_smile else "😄"
-        if not st.session_state.sim_face:
-            face = "🚫"
-        st.markdown(
-            '<div class="demo-face"><div class="emoji">' + face +
-            '</div><div class="tag">SIMULATED MODEL OUTPUT · NO CAMERA</div></div>',
-            unsafe_allow_html=True,
-        )
-        a, b = st.columns(2)
-        with a:
-            st.toggle("Face visible", key="sim_face")
-        with b:
-            st.toggle("Smile detected", key="sim_smile", disabled=not st.session_state.sim_face)
-        st.caption("Use these two switches to test the scoring and pause rules. "
-                   "They simulate model predictions; they do not measure facial expressions.")
-        webcam_context = None
-    else:
-        detector_mode = ("MEDIAPIPE PRETRAINED"
-                         if st.session_state.detector_mode.startswith("MediaPipe")
-                         else "PERSON 2 MODEL")
-        if st.session_state.get("processor_mode") != detector_mode:
-            try:
-                detector = build_detector(detector_mode)
-                st.session_state.processor = WebcamProcessor(
-                    detector, st.session_state.latest_predictions)
-                st.session_state.processor_mode = detector_mode
-                st.session_state.latest_predictions.clear()
-            except Exception as exc:
-                st.error(f"Unable to initialize detector: {exc}")
-                st.stop()
-        st.caption(
-            "To enable your webcam, click 'START CAMERA' below "
-            "and allow access when prompted. Once your camera is active, "
-            "you're ready to play!")
-        webcam_context = webrtc_streamer(
-            key=f"neutral-face-camera-{detector_mode.lower().replace(' ', '-')}",
-            video_frame_callback=st.session_state.processor.on_frame,
-            media_stream_constraints={"video": True, "audio": False},
-            rtc_configuration=rtc_config(),
-            async_processing=True,
-            translations={
-                "start": "START CAMERA",
-                "stop": "STOP CAMERA",
-            },
-        )
-        st.caption("Having trouble connecting your webcam? "
-                   "Check your browser's camera permissions.")
-        
+    if st.session_state.get("processor_mode") != spec.key:
+        try:
+            detector = build_detector(spec)
+            st.session_state.processor = WebcamProcessor(detector, st.session_state.latest_predictions)
+            st.session_state.processor_mode = spec.key
+            st.session_state.latest_predictions.clear()
+        except Exception as exc:
+            st.error(f"Unable to initialize {spec.label}: {exc}")
+            st.stop()
+    st.caption(
+        "To enable your webcam, click 'START CAMERA' below "
+        "and allow access when prompted. Once your camera is active, "
+        "you're ready to play!")
+    webcam_context = webrtc_streamer(
+        key=f"neutral-face-camera-{spec.key}",
+        video_frame_callback=st.session_state.processor.on_frame,
+        media_stream_constraints={"video": {"width": {"ideal": 640}, "height": {"ideal": 480}, "frameRate": {"ideal": 15, "max": 20}}, "audio": False},
+        rtc_configuration=rtc_config(),
+        async_processing=True,
+        translations={"start": "START CAMERA", "stop": "STOP CAMERA"},
+    )
+    st.caption("Having trouble connecting your webcam? Check your browser's camera permissions.")
+
     with st.expander("How scoring works", expanded=False):
         st.markdown("""
         Players start each round with **100 points**.
@@ -456,18 +410,10 @@ with right:
     def live_round() -> None:
         g: GameEngine = st.session_state.engine
         now = time.monotonic()
-        camera_running = is_simulation or bool(webcam_context and webcam_context.state.playing)
-        if is_simulation:
-            prediction = simulated_prediction(
-                face_visible=st.session_state.sim_face,
-                smile=st.session_state.sim_smile,
-                now=now,
-            )
-            detector_error = None
-        else:
-            prediction, detector_error = st.session_state.latest_predictions.read(now)
-            if not camera_running:
-                prediction = simulated_prediction(face_visible=False, smile=False, now=now)
+        camera_running = bool(webcam_context and webcam_context.state.playing)
+        prediction, detector_error = st.session_state.latest_predictions.read(now)
+        if not camera_running:
+            prediction = Prediction(False, 0.0, now, source="camera_unavailable")
         if g.status == "running":
             g.tick(prediction, now)
 
@@ -489,7 +435,7 @@ with right:
         elif prediction.smile_score >= g.scorer.threshold:
             status = "Smile signal detected! Keep a neutral expression."
         else:
-            status = "Neutral expression — keep it up!"
+            status = "No smile detected — keep it up!"
         if status:
             st.info(status)
         if detector_error:
@@ -513,40 +459,42 @@ with right:
             st.image(str(media_path),
                      width=fitted_media_width(str(media_path)))
         elif g.status == "running":
-            st.warning("No images found. Add JPG, PNG, or GIF files to funny_images/.")
+            st.warning("No images found. Add JPG, PNG, or GIF files to app/assets/funny_images/.")
 
         c1, c2, c3 = st.columns([1.1, 1, 1])
         with c1:
-            if st.button("▶ Start Round", type="primary", use_container_width=True,
-                         disabled=(g.status == "running" or not camera_running),
+            if st.button("▶ Start Round", type="primary", width="stretch",
+                         disabled=(g.status == "running" or not camera_running or not prediction.face_detected or detector_error is not None),
                          help="Begin a new round for the name entered above"):
                 try:
                     g.start(st.session_state.player, now=time.monotonic(),
-                            duration=st.session_state.round_duration)
+                            duration=st.session_state.round_duration, model=spec.key)
                 except (ValueError, RuntimeError) as exc:
                     st.error(str(exc))
                 else:
                     st.rerun(scope="fragment")
         with c2:
             if st.button("⏸ Pause Round" if not g.manual_paused else "▶ Resume Round",
-                         use_container_width=True, disabled=g.status != "running"):
+                         width="stretch", disabled=g.status != "running"):
                 g.set_manual_pause(not g.manual_paused)
                 st.rerun(scope="fragment")
         with c3:
-            if st.button("⏹ End Round", use_container_width=True,
+            if st.button("⏹ End Round", width="stretch",
                          disabled=g.status != "running"):
                 g.finish()
                 st.rerun(scope="fragment")
 
-        if not camera_running and not is_simulation:
+        if not camera_running:
             st.caption("Connect the webcam before starting a round.")
+        elif not prediction.face_detected and g.status != "running":
+            st.caption("Position your face in the camera before starting a round.")
 
         st.markdown("### Scoreboard")
         rows = scoreboard_rows(g)
         if rows:
             # Allow additional players to scroll instead of extending the page.
             score_height = min(155, max(80, 38 + len(rows) * 35))
-            st.dataframe(rows, use_container_width=True, hide_index=True,
+            st.dataframe(rows, width="stretch", hide_index=True,
                          height=score_height)
         else:
             st.caption("Completed rounds will appear here. The highest score wins.")
@@ -555,12 +503,12 @@ with right:
         with d1:
             st.download_button("↓ Download Scoreboard", data=leaderboard_csv(g),
                                file_name="neutral_face_scoreboard.csv",
-                               mime="text/csv", use_container_width=True,
+                               mime="text/csv", width="stretch",
                                disabled=not rows)
         with d2:
             st.download_button("↓ Download Event Log", data=events_csv(g),
                                file_name="neutral_face_events.csv", mime="text/csv",
-                               use_container_width=True, disabled=not g.events)
+                               width="stretch", disabled=not g.events)
         if st.button("Reset All Players and Scores", disabled=g.status == "running"):
             g.reset_scoreboard()
             st.rerun(scope="fragment")
@@ -599,3 +547,5 @@ st.html(
     </div>
     """,
 )
+
+st.caption("Camera frames travel to the app server for inference but are not deliberately saved. Only scores and event metadata are exported.")

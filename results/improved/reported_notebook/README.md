@@ -1,0 +1,3 @@
+# Reported CNN results (notebook snapshot)
+
+These tables and figures were extracted from the saved cell outputs of Ashley Marx's original `Ashley_Marx_Person_2.ipynb` (repository snapshot at commit `6071d11`). They are **reported results, not a new evaluation**. The original handoff archive, trained CNN files, full prediction CSVs and training code were not present in the repository export. Numerical tables retain the precision displayed in the notebook; these are not replacements for the original full-precision result files. Keep this folder for provenance until the original artifacts can be merged and checked. The cleaned notebook prefers original result files when available.

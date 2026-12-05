@@ -3,7 +3,7 @@ from __future__ import annotations
 import csv
 import io
 from dataclasses import asdict
-from scoring import GameEngine
+from app.scoring import GameEngine
 
 
 def scoreboard_rows(game: GameEngine) -> list[dict]:

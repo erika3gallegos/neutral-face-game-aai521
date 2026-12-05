@@ -1,0 +1,5 @@
+task,model,n,threshold,accuracy,balanced_accuracy,precision,recall,f1,false_alarm_rate,roc_auc
+genki_smile,baseline,600,0.4906,0.8733,0.8741,0.8974,0.8642,0.8805,0.1159,0.9391
+genki_smile,cnn,600,0.4272,0.89,0.8869,0.8772,0.9259,0.9009,0.1522,0.9598
+fer_expression,baseline,3557,0.563,0.6255,0.6879,0.9278,0.5917,0.7226,0.216,0.7569
+fer_expression,cnn,3557,0.5266,0.7068,0.7466,0.9436,0.6852,0.7939,0.192,0.8204
