@@ -4,6 +4,15 @@ __pycache__/
 .venv/
 .ipynb_checkpoints/
 .DS_Store
-# datasets are downloaded, never committed
+__MACOSX/
+.env
+.streamlit/secrets.toml
+kaggle.json
 data/raw/
 data/processed/
+# Local exports and recordings
+neutral_face_scoreboard.csv
+neutral_face_events.csv
+*.mp4
+*.avi
+*.mov

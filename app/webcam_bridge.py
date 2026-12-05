@@ -12,7 +12,7 @@ import time
 
 import cv2
 
-from scoring import Prediction
+from app.scoring import Prediction
 
 
 STALE_AFTER_SECONDS = 1.0
@@ -47,14 +47,8 @@ class LatestPrediction:
         return p, error
 
 
-def simulated_prediction(*, face_visible: bool, smile: bool, now: float) -> Prediction:
-    """Same contract as the CV model; no browser camera is used."""
-    return Prediction(face_visible, float(smile) if face_visible else 0.0,
-                      now, source="simulation")
-
-
 class WebcamProcessor:
-    """On-frame WebRTC processing using either a placeholder or Person 2 model."""
+    """On-frame WebRTC processing using a team-trained model."""
 
     def __init__(self, detector, latest: LatestPrediction):
         self.detector = detector

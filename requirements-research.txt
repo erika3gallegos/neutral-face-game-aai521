@@ -1,0 +1,8 @@
+# Additional packages for notebooks, data preparation and evaluation.
+-r requirements.txt
+pandas>=2.0
+matplotlib>=3.8
+pytest>=8
+jupyter
+kaggle
+# TensorFlow is only needed if retraining Ashley's CNNs; see notebook 03.

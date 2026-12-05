@@ -1,0 +1,4 @@
+,images,baseline_accuracy,cnn_accuracy
+crop,Unnamed: 1_level_1,Unnamed: 2_level_1,Unnamed: 3_level_1
+Center fallback,16,0.438,0.625
+Haar face,584,0.885,0.897

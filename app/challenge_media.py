@@ -5,7 +5,7 @@ Images change every six *active* seconds (pauses do not advance them).
 """
 from pathlib import Path
 
-MEDIA_DIR = Path(__file__).resolve().parent / "funny_images"
+MEDIA_DIR = Path(__file__).resolve().parent / "assets" / "funny_images"
 SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
 SECONDS_PER_IMAGE = 6
 
