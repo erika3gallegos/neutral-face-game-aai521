@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import sys
 import time
+import math
 import base64
 from pathlib import Path
 
@@ -259,6 +260,67 @@ footer {visibility: hidden;}
     .usd-footer-authors {font-size: 1.15rem;}
     .usd-footer-course, .usd-footer-meta {font-size: 1rem;}
 }
+
+/* Compact header and footer banners */
+.usd-game-hero {
+    padding: 0.9rem 1.8rem;
+    margin-bottom: 0.6rem;
+}
+.usd-game-eyebrow {
+    font-size: 0.9rem;
+    margin-bottom: 0.35rem;
+}
+.usd-game-title {
+    font-size: clamp(2.2rem, 4vw, 3.3rem);
+}
+.usd-game-lead {
+    margin: 0.4rem 0 0.6rem;
+    line-height: 1.3;
+}
+.usd-game-chip {
+    padding: 0.25rem 0.65rem;
+}
+.usd-game-visual {
+    flex-basis: 130px;
+    height: 125px;
+}
+.usd-game-face-ring {
+    width: 105px;
+    height: 105px;
+}
+.usd-game-face {
+    font-size: 3.7rem;
+}
+.usd-game-sticker {
+    padding: 0.4rem 0.5rem;
+    font-size: 0.55rem;
+}
+.usd-project-footer {
+    padding: 0.85rem 1.5rem;
+    margin-top: 1rem;
+}
+.usd-footer-eyebrow {
+    font-size: 0.8rem;
+    margin-bottom: 0.3rem;
+}
+.usd-footer-university {
+    font-size: 1.65rem;
+}
+.usd-footer-course,
+.usd-footer-meta {
+    font-size: 0.9rem;
+    margin-top: 0.25rem;
+}
+.usd-footer-authors {
+    font-size: 1rem;
+}
+.usd-footer-logo {
+    max-height: 50px;
+}
+.usd-footer-grid {
+    gap: 0.8rem;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -273,7 +335,7 @@ def initialize(spec) -> None:
     if "round_duration" not in st.session_state:
         st.session_state.round_duration = 30
     if st.session_state.get("configured_model") != spec.key:
-        st.session_state.smile_threshold = spec.threshold
+        st.session_state.smile_threshold = round(spec.threshold, 2)
         st.session_state.configured_model = spec.key
         st.session_state.latest_predictions.clear()
 
@@ -347,9 +409,6 @@ st.html("""
 """)
 
 st.markdown("### Set Up Round")
-st.caption(f"Active detector: {spec.label} · Frozen validation threshold: {spec.threshold:.4f}")
-if spec.key == "baseline":
-    st.info("Using the team-trained baseline. The CNN is not active in this version.")
 config1, config2 = st.columns([1.2, 0.8])
 with config1:
     st.text_input("Player Name", key="player", max_chars=40)
@@ -359,7 +418,7 @@ with config2:
 
 st.slider(
     "Smile Sensitivity Threshold (lower = more sensitive)",
-    min_value=0.0, max_value=1.0, step=0.0001, format="%.4f",
+    min_value=0.0, max_value=1.0, step=0.01, format="%.2f",
     key="smile_threshold", disabled=game.status == "running",
 )
 game.scorer.threshold = float(st.session_state.smile_threshold)
@@ -419,7 +478,7 @@ with right:
 
         score_col, time_col, pen_col = st.columns(3)
         score_col.metric("POINTS", g.points)
-        time_col.metric("TIME LEFT", f"{g.remaining:04.1f}s")
+        time_col.metric("TIME LEFT", f"{math.ceil(g.remaining)}s")
         pen_col.metric("PENALTIES", g.penalties)
 
         if g.status == "ready":
