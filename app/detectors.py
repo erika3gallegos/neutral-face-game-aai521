@@ -30,19 +30,22 @@ class DetectorSpec:
 def detector_spec(mode: str | None = None, root: Path = ROOT) -> DetectorSpec:
     """Select a model and its own frozen threshold, never a silent fallback.
 
-    auto: choose CNN when its entry point and metadata are present; otherwise
-    use the baseline when neither is present. A partial CNN handoff is an error.
+    auto: choose CNN when its entry point, adapter, and both model files are present;
+    otherwise use the baseline when none is present. A partial CNN handoff is an error.
     Set NEUTRAL_FACE_MODEL=cnn or baseline to request one explicitly.
     """
     mode = (mode or os.getenv("NEUTRAL_FACE_MODEL", "auto")).strip().lower()
     cnn_entry = root / "src/detector.py"
     cnn_meta = root / "models/improved_genki_smile.json"
+    cnn_assets = (cnn_entry, cnn_meta, root / "models/improved_genki_smile.tflite",
+                  root / "src/models/lite.py")
+    present = [p.is_file() for p in cnn_assets]
     if mode == "auto":
-        if cnn_entry.is_file() != cnn_meta.is_file():
-            raise FileNotFoundError("Incomplete CNN handoff: need src/detector.py and models/improved_genki_smile.json. See docs/cnn_handoff.md.")
-        mode = "cnn" if cnn_entry.is_file() else "baseline"
+        if any(present) and not all(present):
+            raise FileNotFoundError("Incomplete CNN handoff: need detector, LiteRT adapter, and both GENKI model files. See docs/cnn_handoff.md.")
+        mode = "cnn" if all(present) else "baseline"
     if mode == "cnn":
-        if not cnn_entry.is_file() or not cnn_meta.is_file():
+        if not all(present):
             raise FileNotFoundError("CNN handoff missing. See docs/cnn_handoff.md.")
         meta = json.loads(cnn_meta.read_text())
         threshold = float(meta["threshold"])
@@ -91,8 +94,10 @@ def build_detector(spec: DetectorSpec | None = None) -> TeamDetector:
     predict_expression = getattr(module, "predict_expression")
     if not callable(predict_expression):
         raise TypeError(f"{spec.module}.predict_expression must be callable.")
-    # Load the baseline up front, so a missing or incompatible model fails
-    # before the camera starts. CNN loading is controlled by its own module.
+    # Load the selected model up front so incompatible weights or dependencies
+    # fail before the camera starts. Both model loaders cache their results.
     if spec.key == "baseline":
         module._model()
+    else:
+        module._load("genki_smile")
     return TeamDetector(spec, predict_expression)

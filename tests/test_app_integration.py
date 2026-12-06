@@ -21,10 +21,13 @@ def test_baseline_uses_frozen_threshold():
 def test_auto_selects_cnn_only_when_entrypoint_and_config_present(tmp_path):
     (tmp_path / "src").mkdir()
     (tmp_path / "models").mkdir()
+    (tmp_path / "src/models").mkdir()
     (tmp_path / "src/detector.py").write_text("# simulated handoff path")
     with pytest.raises(FileNotFoundError, match="Incomplete CNN handoff"):
         detector_spec("auto", tmp_path)
     (tmp_path / "models/improved_genki_smile.json").write_text(json.dumps({"threshold": 0.42723}))
+    (tmp_path / "src/models/lite.py").write_text("# simulated runtime")
+    (tmp_path / "models/improved_genki_smile.tflite").write_bytes(b"test double")
     spec = detector_spec("auto", tmp_path)
     assert spec.key == "cnn" and spec.module == "src.detector"
     assert spec.threshold == 0.42723

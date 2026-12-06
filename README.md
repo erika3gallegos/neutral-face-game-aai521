@@ -6,7 +6,7 @@ University of San Diego · Ashley Marx · Erika Gallegos · Hyunju Yu
 
 A real-time webcam game that challenges players to keep a straight face while viewing funny images and GIFs. The system detects smiles, applies event-based scoring, and records round results. The research workflow compares a HOG + logistic regression baseline against an improved convolutional neural network (CNN) on the same frozen datasets and splits.
 
-> **Integration status:** The repository includes both frozen baseline models and the CNN evaluation notebook's reported results. The original CNN inference code and trained weights are missing from this export. The app uses the team-trained GENKI baseline until the original CNN handoff is merged; it does not use MediaPipe or claim to run the CNN. See [CNN handoff](docs/cnn_handoff.md).
+> **Integration status:** The original GENKI-4K CNN weights and configuration, together with the supplied CNN inference and training code, are included. The game selects this smile CNN by default. The HOG baseline remains available for comparison. The FER-2013 CNN weights and original per-image result files are not included; its saved notebook results are preserved. See [CNN verification](docs/cnn_handoff.md).
 
 ## Project workflow
 
@@ -14,7 +14,7 @@ A real-time webcam game that challenges players to keep a straight face while vi
 |---|---|---|
 | 1. Data preparation | [01 · Data Preparation and Exploration](notebooks/01_data_prep.ipynb) | Inspect, clean, crop, normalize and split both datasets. |
 | 2. Baseline model | [02 · Baseline Model](notebooks/02_baseline.ipynb) | Train HOG + logistic regression, select thresholds and evaluate. |
-| 3. Improved model | [03 · CNN Model and Evaluation](notebooks/03_cnn_model_evaluation.ipynb) | Review the reported CNN comparison and, once handoff is complete, reproduce inference and evaluation. |
+| 3. Improved model | [03 · CNN Model and Evaluation](notebooks/03_cnn_model_evaluation.ipynb) | Review the reported CNN comparison and run GENKI inference; full paired evaluation requires both frozen CNNs and crop data. |
 | 4. Game | [Streamlit application](app/streamlit_app.py) | Connect the team-trained smile detector to the webcam and scoring engine. |
 
 The notebooks open in review mode using committed artifacts, without downloading or retraining on the raw datasets. Optional regeneration and reproducibility checks are clearly marked.
@@ -39,7 +39,7 @@ Alternatively, if Python 3.12 is installed, use `python3.12 -m venv .venv` and `
 
 Open http://localhost:8501, enable your camera, position your face in view and start a round. Stop Streamlit with Control+C.
 
-The app selects the CNN automatically when its inference entry point and GENKI configuration are present. With neither present, it explicitly uses the baseline. A partially merged handoff or failed model initialization raises an error, not a silent switch. To explicitly select the baseline or CNN for local testing:
+The app selects the CNN automatically when its inference entry point, runtime adapter, and both GENKI model files are present. With none present, it uses the baseline. A partially merged handoff or failed model initialization raises an error, not a silent switch. To explicitly select the baseline or CNN for local testing:
 
 ```bash
 NEUTRAL_FACE_MODEL=baseline python -m streamlit run app/streamlit_app.py
@@ -96,7 +96,7 @@ flowchart TD
 The game's adapter (`app/detectors.py`) accepts the same inference contract from either team model. The frame is a BGR NumPy array, the timestamp comes from `time.monotonic()`, the score is in [0, 1], and the bounding box is in original-frame pixels. No webcam is opened by the model itself.
 
 ```python
-# CNN handoff interface (not yet present in this export)
+# CNN inference interface
 from src.detector import predict_expression
 prediction = predict_expression(frame_bgr, timestamp=timestamp)
 # {"face_detected": True, "smile_score": 0.87,
@@ -124,7 +124,7 @@ python -m src.data.prepare
 python -m src.models.train --model baseline
 ```
 
-Regeneration can overwrite frozen manifests, models and results. Preserve a copy and verify manifest hashes before comparing models. Training and held-out CNN evaluation require the original handoff and its frozen crops; see the handoff guide. No raw datasets are included in the repository.
+Regeneration can overwrite frozen manifests, models and results. Preserve a copy and verify manifest hashes before comparing models. CNN training requires TensorFlow and frozen crops; full paired held-out evaluation additionally needs the original FER CNN files. See the verification guide. No raw datasets are included in the repository.
 
 Run the automated tests:
 
@@ -151,12 +151,12 @@ neutral-face-game-aai521/
 │   └── assets/funny_images/      # challenge media
 ├── notebooks/                    # numbered research workflow
 ├── src/data/                     # shared data preparation and face preprocessing
-├── src/models/                   # baseline and training entry point
+├── src/models/                   # baseline, CNN inference and training code
 ├── data/splits/                  # frozen manifests; raw/processed ignored
-├── models/                       # saved baseline weights/configurations; CNN pending
+├── models/                       # saved baseline and GENKI CNN weights/configurations
 ├── results/                      # data figures, baseline results, reported CNN results
 ├── tests/                        # data, model and app integration checks
-└── docs/cnn_handoff.md           # remaining CNN integration and live verification
+└── docs/cnn_handoff.md           # CNN verification and reproducibility
 ```
 
 ## Team contributions

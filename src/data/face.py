@@ -96,7 +96,8 @@ def normalize(gray_crop: np.ndarray, size: int = IMG_SIZE) -> np.ndarray:
 
 def preprocess_face(img: np.ndarray, assume_cropped: bool = False,
                     center_fallback: bool = False,
-                    max_detection_width: int | None = None) -> FaceResult:
+                    max_detection_width: int | None = None,
+                    single_face_only: bool = False) -> FaceResult:
     """Return a normalized face crop from a BGR or grayscale image.
 
     assume_cropped:  skip detection (FER-2013).
@@ -105,6 +106,7 @@ def preprocess_face(img: np.ndarray, assume_cropped: bool = False,
                      were already selected by a face detector; never for webcam.
     max_detection_width: optional smaller face search for live inference only;
                          crop and normalization still use the original image.
+    single_face_only: reject frames with multiple detected faces.
     """
     gray = to_gray(img)
     H, W = gray.shape[:2]
@@ -118,6 +120,8 @@ def preprocess_face(img: np.ndarray, assume_cropped: bool = False,
         faces = detect_faces(gray, "haarcascade_frontalface_alt2.xml",
                              max_detection_width=max_detection_width)
         method = "haar_alt2"
+    if single_face_only and len(faces) > 1:
+        return FaceResult(None, None, len(faces), "multiple")
     if faces:
         box = max(faces, key=lambda b: b[2] * b[3])
         x, y, w, h = square_box(box, gray.shape)

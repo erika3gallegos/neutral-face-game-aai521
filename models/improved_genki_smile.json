@@ -1,0 +1,33 @@
+{
+  "task": "genki_smile",
+  "dataset": "genki4k",
+  "seed": 42,
+  "best_epoch": 16,
+  "epochs_run": 18,
+  "batch_size": 128,
+  "patience": 4,
+  "train_size": 2787,
+  "val_size": 599,
+  "tensorflow": "2.20.0",
+  "threshold": 0.42723551392555237,
+  "split_file_md5": "f30aa2bc3029",
+  "model_sha256": "d53df0e8526998f4fb10a60432802e79f1a153ac7aeaabca6489a7c68e6c94c9",
+  "validation": {
+    "n": 599,
+    "threshold": 0.42723551392555237,
+    "accuracy": 0.9115191986644408,
+    "balanced_accuracy": 0.9087254351487928,
+    "precision": 0.9,
+    "recall": 0.9415384615384615,
+    "f1": 0.9203007518796993,
+    "false_alarm_rate": 0.12408759124087591,
+    "roc_auc": 0.963065693430657,
+    "pr_auc": 0.9692154813153095,
+    "confusion": {
+      "tn": 240,
+      "fp": 34,
+      "fn": 19,
+      "tp": 306
+    }
+  }
+}
