@@ -1,6 +1,6 @@
 # CNN integration and verification
 
-The supplied `Ashley_Person2_Code.ipynb` contains the source of the CNN training, inference and evaluation modules. The original `improved_genki_smile.tflite` and `improved_genki_smile.json` are now included without alteration. The model SHA-256 and frozen GENKI manifest MD5 match the saved configuration. The validation-selected threshold is 0.42723551392555237. No model retraining is required for the game.
+The repository contains the available CNN training and evaluation implementations in `src/models/train_improved.py` and `src/models/evaluate.py`. The notebook `notebooks/03_cnn_model_evaluation.ipynb` is a review notebook that preserves reported evaluation results and documents the available model artifacts and reproducibility limitations. The original `Ashley_Person2_Code.ipynb` file is not included in this repository. The trained GENKI-4K CNN and its configuration are included, while the original FER-2013 CNN weights and full per-image prediction results are unavailable. Consequently, the FER-2013 CNN results are preserved reported outputs rather than results from an independently reproduced evaluation.
 
 ## Verify the CNN locally
 
